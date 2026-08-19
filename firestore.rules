@@ -1,0 +1,121 @@
+rules_version = '2';
+
+// ---------------------------------------------------------------------------
+// Somadhan (সমাধান) — Firestore Security Rules
+// ---------------------------------------------------------------------------
+// WHAT THIS DOES:
+// Every read and write requires request.auth != null. The app signs in
+// anonymously via Firebase Auth on startup (see FirebaseSyncManager
+// .ensureSignedIn()) purely to satisfy this check — it is NOT tied to the
+// app's actual phone/password accounts.
+//
+// On top of that gate, the users/{userId} rules below block the two most
+// dangerous things an anonymous session could otherwise do directly against
+// Firestore (bypassing the app's login/register screens entirely):
+//   1. Self-assigning role: "ADMIN" on a brand-new or existing account.
+//   2. Writing a password value that isn't already a bcrypt hash (blocks
+//      re-introducing plaintext passwords from a tampered/older client).
+// Document deletion is disabled for users entirely — the app never deletes
+// Firestore user documents (adminDeleteUser only removes the local Room
+// copy), so there's no legitimate reason to allow it.
+//
+// WHAT THIS STILL DOES NOT DO (read this before trusting it as "the" fix):
+// The app has no backend. Login is done entirely on-device: the client
+// fetches a user's Firestore document (which includes their bcrypt password
+// hash) and compares it locally. Because of that, these rules CANNOT
+// restrict a document to "only its owner" — Firestore has no way to know
+// which app-level user a given anonymous session belongs to, and any device
+// (including a second device logging into an EXISTING account) must be able
+// to read an arbitrary user's document by phone/email before it has proven
+// anything. Anonymous auth also isn't a secret: anyone with your public
+// Firebase config (visible inside any built APK) can call signInAnonymously()
+// themselves and get the same access as the real app — meaning they could
+// still edit an existing non-admin account's balance, isBanned, KYC status,
+// etc. without knowing that account's password. Blocking role escalation and
+// enforcing hashed passwords closes the worst attacks (becoming admin,
+// stealing accounts via plaintext password writes); it does not give true
+// per-user write isolation.
+//
+// TRUE per-user isolation (so User A can never write User B's document, even
+// via a valid anonymous session) requires a real backend: e.g. a Cloud
+// Function that checks phone+password server-side and mints a Firebase
+// custom token bound to that user's stable ID, so request.auth.uid reliably
+// identifies the account across every device. That's a bigger project and
+// intentionally out of scope here — flagging it so the trade-off is a
+// deliberate choice, not a surprise later.
+// ---------------------------------------------------------------------------
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBcryptHash(v) {
+      return v is string && v.matches('^\\$2[aby]\\$.*');
+    }
+
+    function passwordFieldOk(data) {
+      return !("password" in data) || isBcryptHash(data.password);
+    }
+
+    // User profiles (includes bcrypt password hash — see PasswordHasher.kt).
+    match /users/{userId} {
+      allow read: if isSignedIn();
+
+      // New account: can't be created as ADMIN, and any password written
+      // must already be a bcrypt hash.
+      allow create: if isSignedIn()
+        && request.resource.data.role != "ADMIN"
+        && passwordFieldOk(request.resource.data);
+
+      // Existing account: can't be PROMOTED to ADMIN (staying ADMIN if it
+      // already was one is fine — this only blocks escalation, not existing
+      // admin accounts being synced/updated), the document id can't be
+      // changed, and any password written must already be a bcrypt hash.
+      allow update: if isSignedIn()
+        && (request.resource.data.role != "ADMIN" || resource.data.role == "ADMIN")
+        && request.resource.data.id == resource.data.id
+        && passwordFieldOk(request.resource.data);
+
+      // The app never deletes Firestore user documents (adminDeleteUser
+      // only removes the local Room copy) — no legitimate reason to allow it.
+      allow delete: if false;
+    }
+
+    // Problem/job postings.
+    match /problems/{problemId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // Bids placed by solvers on problems.
+    match /bids/{bidId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // Withdrawal requests.
+    match /withdrawals/{withdrawalId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // Chat messages between users.
+    match /messages/{messageId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // KYC verification submissions (identity documents, selfies, etc.)
+    // Deliberately no more open than the rest for now, but this is the
+    // most sensitive collection in the app — the first candidate for
+    // real per-user restriction if a backend/custom-token flow is added.
+    match /kycRequests/{kycId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // Deny everything else by default (defense in depth — catches any
+    // collection added later that isn't explicitly listed above).
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

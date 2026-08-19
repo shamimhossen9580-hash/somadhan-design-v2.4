@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>সমাধান - ওয়েব অ্যাডমিন কন্ট্রোল প্যানেল (Somadhan Admin)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        somadhan: {
+                            50: '#fff7ed',
+                            100: '#ffedd5',
+                            200: '#fed7aa',
+                            300: '#fdba74',
+                            400: '#fb923c',
+                            500: '#f97316',
+                            600: '#ea580c', // Primary Somadhan Orange
+                            700: '#c2410c',
+                            800: '#9a3412',
+                            900: '#7c2d12',
+                            emerald: '#10B981',
+                            dark: '#0f172a',
+                            card: '#1e293b',
+                            border: '#334155'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Hind Siliguri', 'Inter', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts Bengali -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Firebase JS SDK (v10.8) for Realtime Cloud Sync -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <style>
+        body { font-family: 'Hind Siliguri', 'Inter', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #0f172a; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #ea580c; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-somadhan-600 selection:text-white">
+
+    <!-- LOGIN SCREEN MODAL (If not logged in) -->
+    <div id="loginModal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 p-8 rounded-2xl max-w-md w-full shadow-2xl relative">
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 bg-somadhan-600/20 text-somadhan-500 rounded-2xl mx-auto flex items-center justify-center mb-3 border border-somadhan-500/30">
+                    <i data-lucide="shield-check" class="w-8 h-8 text-somadhan-500"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-white tracking-wide">সমাধান অ্যাডমিন প্যানেল</h1>
+                <p class="text-sm text-slate-400 mt-1">সেন্ট্রাল কন্ট্রোল ও ম্যানেজমেন্ট সিস্টেম</p>
+            </div>
+            
+            <form id="adminLoginForm" onsubmit="handleAdminLogin(event)" class="space-y-4">
+                <div id="loginErrorMessage" class="hidden p-3 bg-rose-500/20 border border-rose-500/40 rounded-xl text-rose-300 text-xs flex items-center gap-2">
+                    <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 text-rose-400"></i>
+                    <span id="loginErrorText">ভুল ক্রেডেনশিয়াল! দয়া করে সঠিক তথ্য দিন।</span>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">অ্যাডমিন ইমেইল / ইউজারনেম</label>
+                    <input type="text" id="adminEmail" value="admin@somadhan.com" required class="w-full px-4 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-somadhan-500 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">পাসওয়ার্ড</label>
+                    <input type="password" id="adminPassword" value="admin123" required class="w-full px-4 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-somadhan-500 text-sm">
+                </div>
+                <div class="flex items-center justify-between text-xs text-slate-400">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="rememberAdmin" checked class="rounded border-slate-700 text-somadhan-600 focus:ring-somadhan-500">
+                        <span>লগইন মনে রাখুন (Remember Me)</span>
+                    </label>
+                </div>
+                <button type="submit" class="w-full py-3 bg-somadhan-600 hover:bg-somadhan-700 active:scale-[0.98] text-white font-semibold rounded-xl transition duration-200 shadow-lg shadow-somadhan-600/30 flex items-center justify-center gap-2">
+                    <i data-lucide="log-in" class="w-4 h-4"></i> ড্যাশবোর্ডে প্রবেশ করুন
+                </button>
+                <button type="button" onclick="quickFillAndLogin()" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-medium rounded-xl transition border border-slate-700 flex items-center justify-center gap-2">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i> ১-ক্লিকে অ্যাডমিন হিসেবে লগইন করুন
+                </button>
+            </form>
+            <div class="mt-4 text-center text-xs text-slate-500">
+                <p>ডিফল্ট এক্সেস: <span class="text-slate-300 font-mono">admin@somadhan.com</span> | পাসওয়ার্ড: <span class="text-slate-300 font-mono">admin123</span></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP WRAPPER -->
+    <div id="mainDashboard" class="flex-1 flex min-h-screen overflow-hidden">
+        
+        <!-- SIDEBAR -->
+        <aside class="w-64 bg-slate-900 border-r border-slate-800 flex flex-col justify-between shrink-0 transition-all duration-300 z-30">
+            <!-- Brand & Nav -->
+            <div>
+                <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-somadhan-600 flex items-center justify-center text-white font-bold text-xl shadow-md">
+                            স
+                        </div>
+                        <div>
+                            <h2 class="font-bold text-base text-white">সমাধান</h2>
+                            <p class="text-[11px] text-somadhan-500 font-medium">ADMIN DASHBOARD</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Nav Menu Items -->
+                <nav class="p-3 space-y-1.5 text-sm font-medium">
+                    <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+                        <i data-lucide="layout-dashboard" class="w-4 h-4 text-somadhan-500"></i>
+                        <span>ড্যাশবোর্ড ওভারভিউ</span>
+                    </button>
+                    <button onclick="switchTab('kyc')" id="nav-kyc" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+                        <div class="flex items-center gap-3">
+                            <i data-lucide="badge-check" class="w-4 h-4 text-amber-400"></i>
+                            <span>কেওয়াইসি ভেরিফিকেশন</span>
+                        </div>
+                        <span id="pendingKycBadge" class="bg-amber-500/20 text-amber-400 text-xs px-2 py-0.5 rounded-full font-bold">0</span>
+                    </button>
+                    <button onclick="switchTab('withdrawals')" id="nav-withdrawals" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+                        <div class="flex items-center gap-3">
+                            <i data-lucide="wallet" class="w-4 h-4 text-emerald-400"></i>
+                            <span>উইথড্রয়াল ও পেআউট</span>
+                        </div>
+                        <span id="pendingWithdrawalsBadge" class="bg-emerald-500/20 text-emerald-400 text-xs px-2 py-0.5 rounded-full font-bold">0</span>
+                    </button>
+                    <button onclick="switchTab('users')" id="nav-users" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+                        <i data-lucide="users" class="w-4 h-4 text-blue-400"></i>
+                        <span>ইউজার ও সলভার তালিকা</span>
+                    </button>
+                    <button onclick="switchTab('problems')" id="nav-problems" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+                        <div class="flex items-center gap-3">
+                            <i data-lucide="clipboard-list" class="w-4 h-4 text-purple-400"></i>
+                            <span>সমস্যার পোস্ট</span>
+                        </div>
+                        <span id="totalProblemsBadge" class="bg-purple-500/20 text-purple-400 text-xs px-2 py-0.5 rounded-full font-bold">0 পোস্ট</span>
+                    </button>
+                    <button onclick="switchTab('bids')" id="nav-bids" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+                        <div class="flex items-center gap-3">
+                            <i data-lucide="gavel" class="w-4 h-4 text-amber-400"></i>
+                            <span>বিডিং ও অফার (BID)</span>
+                        </div>
+                        <span id="totalBidsBadge" class="bg-amber-500/20 text-amber-400 text-xs px-2 py-0.5 rounded-full font-bold">0 বিড</span>
+                    </button>
+                    <button onclick="switchTab('categories')" id="nav-categories" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+                        <i data-lucide="grid" class="w-4 h-4 text-pink-400"></i>
+                        <span>সার্ভিস ক্যাটাগরি</span>
+                    </button>
+                    <button onclick="switchTab('settings')" id="nav-settings" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+                        <i data-lucide="settings" class="w-4 h-4 text-slate-400"></i>
+                        <span>সিস্টেম কনফিগারেশন</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- User Footer & Logout -->
+            <div class="p-4 border-t border-slate-800">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-full bg-somadhan-600/30 border border-somadhan-500/40 flex items-center justify-center text-somadhan-400 font-bold text-sm">
+                            <i data-lucide="user" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold text-white">Super Admin</p>
+                            <p class="text-[10px] text-emerald-400 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> অনলাইন</p>
+                        </div>
+                    </div>
+                    <button onclick="logoutAdmin()" title="লগআউট" class="p-2 text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded-lg transition">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT AREA -->
+        <main class="flex-1 flex flex-col min-w-0 bg-slate-950 overflow-y-auto custom-scrollbar">
+            
+            <!-- TOP BAR -->
+            <header class="sticky top-0 z-20 bg-slate-900/80 backdrop-blur-md border-b border-slate-800 px-6 py-4 flex items-center justify-between">
+                <div>
+                    <h1 id="pageTitle" class="text-lg font-bold text-white">ড্যাশবোর্ড ওভারভিউ</h1>
+                    <div class="flex items-center gap-2 mt-0.5">
+                        <p id="pageSubtitle" class="text-xs text-slate-400">প্ল্যাটফর্মের সামগ্রিক পরিসংখ্যান ও লাইভ অ্যাক্টিভিটি</p>
+                        <span class="text-slate-600 text-xs">•</span>
+                        <span id="lastPollTimeText" class="text-[11px] text-emerald-400 flex items-center gap-1 font-medium">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> লাইভ অটো-পোলিং (১০ সে.)
+                        </span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-1.5 px-3 py-1.5 bg-slate-950/80 border border-slate-800 rounded-lg text-[11px] text-slate-300">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span class="font-medium text-emerald-400">অটো-সিঙ্ক সক্রিয় (১০ সে.)</span>
+                    </div>
+                    <button onclick="exportReport()" class="px-3.5 py-1.5 bg-somadhan-600 hover:bg-somadhan-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition shadow-sm">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i> রিপোর্ট ডাউনলোড
+                    </button>
+                </div>
+            </header>
+
+            <!-- TAB 1: DASHBOARD -->
+            <div id="tab-dashboard" class="p-6 space-y-6">
+                <!-- 4 Metrics Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-medium text-slate-400">মোট ব্যবহারকারী</span>
+                            <div class="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
+                                <i data-lucide="users" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <h3 id="statTotalUsers" class="text-2xl font-bold text-white mt-2">0</h3>
+                        <p class="text-[11px] text-emerald-400 mt-1 flex items-center gap-1">
+                            <i data-lucide="trending-up" class="w-3 h-3"></i> লাইভ ক্লাউড সিঙ্ক
+                        </p>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-medium text-slate-400">মোট সলভার</span>
+                            <div class="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center">
+                                <i data-lucide="briefcase" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <h3 id="statTotalSolvers" class="text-2xl font-bold text-white mt-2">0</h3>
+                        <p id="statVerifiedSolversText" class="text-[11px] text-amber-400 mt-1 flex items-center gap-1">
+                            <i data-lucide="badge-check" class="w-3 h-3"></i> 0 জন ভেরিফাইড
+                        </p>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-medium text-slate-400">সমস্যা সমাধান</span>
+                            <div class="w-8 h-8 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center">
+                                <i data-lucide="check-circle" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <h3 id="statTotalResolved" class="text-2xl font-bold text-white mt-2">0</h3>
+                        <p id="statSuccessRate" class="text-[11px] text-slate-400 mt-1">সাকসেস রেট: ১০০%</p>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-medium text-slate-400">মোট ট্রানজ্যাকশন</span>
+                            <div class="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+                                <i data-lucide="banknote" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <h3 id="statTotalRevenue" class="text-2xl font-bold text-white mt-2">৳ ০</h3>
+                        <p id="statCommissionText" class="text-[11px] text-emerald-400 mt-1">কমিশন আয়: ৳ ০</p>
+                    </div>
+                </div>
+
+                <!-- Charts Section -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="font-bold text-sm text-white">সমস্যা পোস্টিং ও সমাপ্তির পরিসংখ্যান</h3>
+                                <p class="text-xs text-slate-400">গত ৭ দিনের কার্যক্রম বিশ্লেষণ</p>
+                            </div>
+                            <span class="text-xs px-2 py-1 bg-slate-800 text-slate-300 rounded-md border border-slate-700">লাইভ ডাটা</span>
+                        </div>
+                        <div class="h-64">
+                            <canvas id="activityChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex flex-col justify-between">
+                        <div>
+                            <h3 class="font-bold text-sm text-white mb-1">ক্যাটাগরি ভিত্তিক সমস্যা</h3>
+                            <p class="text-xs text-slate-400 mb-4">সর্বোচ্চ ডিমান্ড থাকা সেবাগুলো</p>
+                            <div class="h-48 flex items-center justify-center">
+                                <canvas id="categoryChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="pt-3 border-t border-slate-800 text-xs text-slate-400 text-center">
+                            হোম সার্ভিস ও টেকনিক্যাল সমস্যা সবচেয়ে বেশি
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Action Panels: Pending KYC & Withdrawals Alerts -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-slate-900 border border-amber-500/20 p-5 rounded-2xl">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="badge-alert" class="w-5 h-5 text-amber-400"></i>
+                                <h3 class="font-bold text-sm text-white">অপেক্ষমান KYC ভেরিফিকেশন</h3>
+                            </div>
+                            <button onclick="switchTab('kyc')" class="text-xs text-amber-400 hover:underline">সব দেখুন &rarr;</button>
+                        </div>
+                        <div id="dashboardKycList" class="space-y-2.5">
+                            <!-- Injected by JS -->
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900 border border-emerald-500/20 p-5 rounded-2xl">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="credit-card" class="w-5 h-5 text-emerald-400"></i>
+                                <h3 class="font-bold text-sm text-white">অপেক্ষমান উইথড্রয়াল রিকোয়েস্ট</h3>
+                            </div>
+                            <button onclick="switchTab('withdrawals')" class="text-xs text-emerald-400 hover:underline">সব দেখুন &rarr;</button>
+                        </div>
+                        <div id="dashboardWithdrawalList" class="space-y-2.5">
+                            <!-- Injected by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: KYC MANAGEMENT -->
+            <div id="tab-kyc" class="p-6 space-y-6 hidden">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+                    <div>
+                        <h2 class="text-base font-bold text-white">সলভার KYC ভেরিফিকেশন অনুমোদন</h2>
+                        <p class="text-xs text-slate-400">জাতীয় পরিচয়পত্র (NID) ও তথ্য যাচাই করে সলভারকে ভেরিফাইড করুন</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-slate-400">ফিল্টার:</span>
+                        <select id="kycFilter" onchange="renderKycTable()" class="bg-slate-950 border border-slate-700 text-xs text-white rounded-lg px-3 py-1.5 focus:outline-none">
+                            <option value="ALL">সকল স্ট্যাটাস</option>
+                            <option value="PENDING" selected>অপেক্ষমান (Pending)</option>
+                            <option value="APPROVED">অনুমোদিত (Approved)</option>
+                            <option value="REJECTED">বাতিলকৃত (Rejected)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- KYC Table -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-950 text-slate-400 uppercase font-semibold border-b border-slate-800">
+                                <tr>
+                                    <th class="px-5 py-3.5">সলভার নাম</th>
+                                    <th class="px-5 py-3.5">ফোন ও এনআইডি নম্বর</th>
+                                    <th class="px-5 py-3.5">স্কিল ও এলাকা</th>
+                                    <th class="px-5 py-3.5">ডকুমেন্টস</th>
+                                    <th class="px-5 py-3.5">স্ট্যাটাস</th>
+                                    <th class="px-5 py-3.5 text-right">পদক্ষেপ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="kycTableBody" class="divide-y divide-slate-800/60 text-slate-300">
+                                <!-- Injected by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: WITHDRAWALS & PAYOUTS -->
+            <div id="tab-withdrawals" class="p-6 space-y-6 hidden">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+                    <div>
+                        <h2 class="text-base font-bold text-white">সলভারদের উইথড্রয়াল ও পেআউট অনুমোদন</h2>
+                        <p class="text-xs text-slate-400">বিকাশ / নগদ / রকেটে টাকা পাঠিয়ে TrxID দিয়ে পেমেন্ট সম্পূর্ণ করুন</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <select id="withdrawalFilter" onchange="renderWithdrawalTable()" class="bg-slate-950 border border-slate-700 text-xs text-white rounded-lg px-3 py-1.5 focus:outline-none">
+                            <option value="ALL">সকল পেমেন্ট</option>
+                            <option value="PENDING" selected>অপেক্ষমান (Pending)</option>
+                            <option value="APPROVED">পরিশোধিত (Paid)</option>
+                            <option value="REJECTED">বাতিলকৃত (Rejected)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Withdrawals Table -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-950 text-slate-400 uppercase font-semibold border-b border-slate-800">
+                                <tr>
+                                    <th class="px-5 py-3.5">আইডি ও তারিখ</th>
+                                    <th class="px-5 py-3.5">সলভার নাম</th>
+                                    <th class="px-5 py-3.5">পেমেন্ট মেথড ও নাম্বার</th>
+                                    <th class="px-5 py-3.5">টাকার পরিমাণ</th>
+                                    <th class="px-5 py-3.5">স্ট্যাটাস ও TrxID</th>
+                                    <th class="px-5 py-3.5 text-right">পদক্ষেপ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="withdrawalTableBody" class="divide-y divide-slate-800/60 text-slate-300">
+                                <!-- Injected by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: USERS & SOLVERS -->
+            <div id="tab-users" class="p-6 space-y-6 hidden">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+                    <div class="flex-1">
+                        <div class="relative">
+                            <input type="text" id="userSearchInput" oninput="onUserFilterChange()" placeholder="নাম, ফোন বা ইমেইল দিয়ে খুঁজুন..." class="w-full px-4 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-somadhan-500 placeholder-slate-500">
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <!-- Role Filter -->
+                        <div class="flex items-center gap-1.5">
+                            <label class="text-[11px] text-slate-400 font-medium">রোল:</label>
+                            <select id="userRoleFilter" onchange="onUserFilterChange()" class="bg-slate-950 border border-slate-700 text-xs text-white rounded-xl px-3 py-2 focus:outline-none focus:border-somadhan-500">
+                                <option value="ALL">সকল রোল</option>
+                                <option value="USER">ইউজার (Client)</option>
+                                <option value="SOLVER">সলভার (Solver)</option>
+                                <option value="ADMIN">অ্যাডমিন (Admin)</option>
+                            </select>
+                        </div>
+
+                        <!-- Status Filter -->
+                        <div class="flex items-center gap-1.5">
+                            <label class="text-[11px] text-slate-400 font-medium">স্ট্যাটাস:</label>
+                            <select id="userStatusFilter" onchange="onUserFilterChange()" class="bg-slate-950 border border-slate-700 text-xs text-white rounded-xl px-3 py-2 focus:outline-none focus:border-somadhan-500">
+                                <option value="ALL">সকল স্ট্যাটাস</option>
+                                <option value="ACTIVE">সক্রিয় (Active)</option>
+                                <option value="RESTRICTED">রেস্ট্রিক্টেড (Restricted)</option>
+                                <option value="BANNED">ব্যান্ড (Banned)</option>
+                            </select>
+                        </div>
+
+                        <!-- Sort Option -->
+                        <div class="flex items-center gap-1.5">
+                            <label class="text-[11px] text-slate-400 font-medium">সর্ট:</label>
+                            <select id="userSortFilter" onchange="onUserFilterChange()" class="bg-slate-950 border border-slate-700 text-xs text-white rounded-xl px-3 py-2 focus:outline-none focus:border-somadhan-500">
+                                <option value="NEWEST">যোগদান: নতুন → পুরনো</option>
+                                <option value="OLDEST">যোগদান: পুরনো → নতুন</option>
+                                <option value="BALANCE_DESC">ব্যালেন্স: বেশি → কম</option>
+                                <option value="BALANCE_ASC">ব্যালেন্স: কম → বেশি</option>
+                                <option value="NAME_ASC">নাম: A → Z</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Users Table -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-950 text-slate-400 uppercase font-semibold border-b border-slate-800">
+                                <tr>
+                                    <th class="px-5 py-3.5">ব্যবহারকারী</th>
+                                    <th class="px-5 py-3.5">ফোন ও ইমেইল</th>
+                                    <th class="px-5 py-3.5">রোল (Role)</th>
+                                    <th class="px-5 py-3.5">ভেরিফিকেশন অবস্থা</th>
+                                    <th class="px-5 py-3.5">ব্যালেন্স / পোস্ট</th>
+                                    <th class="px-5 py-3.5 text-right">পদক্ষেপ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="userTableBody" class="divide-y divide-slate-800/60 text-slate-300">
+                                <!-- Injected by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pagination Controls -->
+                    <div id="userPagination" class="flex flex-col sm:flex-row items-center justify-between gap-3 px-5 py-3.5 bg-slate-950/80 border-t border-slate-800 text-xs text-slate-400">
+                        <div id="userPaginationInfo">মোট ০ জনের মধ্যে ০ দেখানো হচ্ছে</div>
+                        <div id="userPaginationButtons" class="flex items-center gap-1.5">
+                            <!-- Injected by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 5: PROBLEMS -->
+            <div id="tab-problems" class="p-6 space-y-6 hidden">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+                    <div>
+                        <h2 class="text-base font-bold text-white">পোস্ট করা সকল সমস্যা</h2>
+                        <p class="text-xs text-slate-400">লাইভ সমস্যার মনিটরিং ও স্প্যাম পোস্ট ডিলিট করুন</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <select id="problemStatusFilter" onchange="renderProblemTable()" class="bg-slate-950 border border-slate-700 text-xs text-white rounded-lg px-3 py-1.5 focus:outline-none">
+                            <option value="ALL">সকল স্ট্যাটাস</option>
+                            <option value="OPEN">চলমান (Open)</option>
+                            <option value="IN_PROGRESS">চলতি কাজ (In Progress)</option>
+                            <option value="COMPLETED">সমাধানকৃত (Completed)</option>
+                            <option value="CANCELLED">বাতিলকৃত (Cancelled)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Problems Table -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-950 text-slate-400 uppercase font-semibold border-b border-slate-800">
+                                <tr>
+                                    <th class="px-5 py-3.5">শিরোনাম ও ক্যাটাগরি</th>
+                                    <th class="px-5 py-3.5">পোস্টকারী ও এলাকা</th>
+                                    <th class="px-5 py-3.5">বাজেট</th>
+                                    <th class="px-5 py-3.5">বিড সংখ্যা</th>
+                                    <th class="px-5 py-3.5">স্ট্যাটাস</th>
+                                    <th class="px-5 py-3.5 text-right">পদক্ষেপ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="problemTableBody" class="divide-y divide-slate-800/60 text-slate-300">
+                                <!-- Injected by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 6: BIDS & OFFERS (BID) -->
+            <div id="tab-bids" class="p-6 space-y-6 hidden">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-base font-bold text-white">বিডিং ও সলভার অফার তালিকা</h2>
+                            <span id="bidsCountBadge" class="px-2.5 py-0.5 bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-full text-xs font-bold font-mono">0</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5">সলভারদের প্রস্তাবিত রেট, সময় ও বিডিং রিয়েল-টাইমে পর্যবেক্ষণ ও পরিচালনা করুন</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <!-- Dynamic Category Filter -->
+                        <div class="flex items-center gap-1.5">
+                            <label class="text-[11px] text-slate-400 font-medium">ক্যাটাগরি:</label>
+                            <select id="bidCategoryFilter" onchange="renderBidsTable()" class="bg-slate-950 border border-slate-700 text-xs text-white rounded-lg px-3 py-1.5 focus:outline-none focus:border-somadhan-500">
+                                <option value="ALL">সকল ক্যাটাগরি (All)</option>
+                                <!-- Injected dynamically from state.categories -->
+                            </select>
+                        </div>
+
+                        <!-- Status Filter -->
+                        <select id="bidStatusFilter" onchange="renderBidsTable()" class="bg-slate-950 border border-slate-700 text-xs text-white rounded-lg px-3 py-1.5 focus:outline-none focus:border-somadhan-500">
+                            <option value="ALL">সকল স্ট্যাটাস</option>
+                            <option value="PENDING">⏳ অপেক্ষমান (Pending)</option>
+                            <option value="ACCEPTED">✓ নির্বাচিত (Accepted)</option>
+                            <option value="REJECTED">✕ প্রত্যাখ্যাত (Rejected)</option>
+                            <option value="CANCELLED">⊘ বাতিলকৃত (Cancelled)</option>
+                        </select>
+
+                        <!-- View Limit Toggle (10 vs All) -->
+                        <button id="btnToggleBidsView" onclick="toggleBidsViewLimit()" class="px-3 py-1.5 bg-somadhan-600/20 hover:bg-somadhan-600/30 text-somadhan-400 hover:text-somadhan-300 border border-somadhan-500/30 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+                            <i data-lucide="list-filter" class="w-3.5 h-3.5"></i>
+                            <span id="btnToggleBidsText">সব দেখুন</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Bids Table Container -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-950 text-slate-400 uppercase font-semibold border-b border-slate-800">
+                                <tr>
+                                    <th class="px-5 py-3.5">সলভারের তথ্য</th>
+                                    <th class="px-5 py-3.5">সমস্যা পোস্ট</th>
+                                    <th class="px-5 py-3.5">বিড দর ও সময়</th>
+                                    <th class="px-5 py-3.5">প্রস্তাবনা / মেসেজ</th>
+                                    <th class="px-5 py-3.5">বিড স্ট্যাটাস</th>
+                                    <th class="px-5 py-3.5 text-right">পদক্ষেপ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bidsTableBody" class="divide-y divide-slate-800/60 text-slate-300">
+                                <!-- Injected by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Bids Footer / Info -->
+                    <div id="bidsTableFooter" class="flex items-center justify-between px-5 py-3.5 bg-slate-950/80 border-t border-slate-800 text-xs text-slate-400">
+                        <div id="bidsCountInfo">সর্বমোট ০ টি বিডের মধ্যে ০ টি প্রদর্শিত হচ্ছে</div>
+                        <div id="bidsLimitNote" class="text-[11px] text-somadhan-400 font-medium">ডিফল্ট: সাম্প্রতিক ১০টি বিড</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 6: CATEGORIES -->
+            <div id="tab-categories" class="p-6 space-y-6 hidden">
+                <div class="flex items-center justify-between bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+                    <div>
+                        <h2 class="text-base font-bold text-white">সার্ভিস ক্যাটাগরি ও স্কিল লিস্ট</h2>
+                        <p class="text-xs text-slate-400">অ্যাপের হোমস্ক্রিন ও ফিল্টারে প্রদর্শিত ক্যাটাগরি কনফিগার করুন</p>
+                    </div>
+                    <button onclick="openAddCategoryModal()" class="px-4 py-2 bg-somadhan-600 hover:bg-somadhan-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition">
+                        <i data-lucide="plus" class="w-4 h-4"></i> নতুন ক্যাটাগরি যুক্ত করুন
+                    </button>
+                </div>
+
+                <div id="categoryGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Injected by JS -->
+                </div>
+            </div>
+
+            <!-- TAB 7: SETTINGS & DEPLOYMENT -->
+            <div id="tab-settings" class="p-6 space-y-6 hidden">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Platform Config -->
+                    <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl space-y-4">
+                        <h3 class="font-bold text-base text-white flex items-center gap-2">
+                            <i data-lucide="sliders" class="w-5 h-5 text-somadhan-500"></i> প্ল্যাটফর্ম কমিশন ও লিমিট
+                        </h3>
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">প্ল্যাটফর্ম সার্ভিস কমিশন (%)</label>
+                            <input type="number" id="settingCommission" value="5" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-somadhan-500">
+                            <p class="text-[11px] text-slate-500 mt-1">সলভারের আয়ের উপর এই পরিমাণ কমিশন প্ল্যাটফর্ম ফান্ডে জমা হবে।</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">সর্বনিম্ন উইথড্রয়াল লিমিট (টাকা)</label>
+                            <input type="number" id="settingMinWithdrawal" value="100" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-somadhan-500">
+                        </div>
+                        <div class="flex items-center gap-3 pt-2">
+                            <button onclick="savePlatformSettings()" class="px-4 py-2 bg-somadhan-600 hover:bg-somadhan-700 text-white text-xs font-semibold rounded-xl transition shadow-md shadow-somadhan-600/20">
+                                সেটিংস সেভ করুন
+                            </button>
+                            <button onclick="clearAllDemoData()" class="px-4 py-2 bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 text-xs font-semibold rounded-xl transition border border-rose-500/30 flex items-center gap-1.5">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> ডেমো ডাটা ক্লিয়ার করুন
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Hosting & API Sync Info -->
+                    <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl space-y-4">
+                        <h3 class="font-bold text-base text-white flex items-center gap-2">
+                            <i data-lucide="cloud-lightning" class="w-5 h-5 text-amber-400"></i> Firebase Realtime Cloud Sync
+                        </h3>
+                        <p class="text-xs text-slate-300">
+                            অ্যান্ড্রয়েড অ্যাপ ও এই ওয়েব অ্যাডমিন প্যানেল উভয়ই Firebase Firestore দিয়ে রিয়েলটাইমে ডেটা সিঙ্ক করতে পারে।
+                        </p>
+                        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 text-xs space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-300 font-semibold">Firebase সিঙ্ক স্ট্যাটাস:</span>
+                                <span id="firebaseStatusBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                                    Local Sync Mode
+                                </span>
+                            </div>
+                            <p class="text-[11px] text-slate-400">আপনার Firebase Web Config JSON এখানে পেস্ট করে রিয়েলটাইম সিঙ্ক একটিভ করতে পারেন:</p>
+                            <textarea id="firebaseConfigInput" rows="4" placeholder='{ "apiKey": "AIzaSy...", "projectId": "somadhan-app", "storageBucket": "..." }' class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white font-mono text-[11px] focus:outline-none focus:border-amber-500"></textarea>
+                            <button onclick="saveFirebaseConfig()" class="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg text-xs transition flex items-center justify-center gap-1.5 shadow-md shadow-amber-600/20">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Firebase কানেকশন সক্রিয় করুন
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- MODAL: USER & SOLVER DETAIL VIEW -->
+    <div id="userModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl max-w-lg w-full shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="font-bold text-base text-white flex items-center gap-2">
+                    <i data-lucide="user-check" class="w-5 h-5 text-somadhan-400"></i> ব্যবহারকারী / সলভার প্রোফাইল বিবরণ
+                </h3>
+                <button onclick="closeModal('userModal')" class="text-slate-400 hover:text-white transition"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="userModalContent" class="text-xs space-y-4">
+                <!-- Injected by JS -->
+            </div>
+            <div id="userModalActions" class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-800">
+                <!-- Injected by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: PROBLEM DETAILS & BIDS VIEW -->
+    <div id="problemModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl max-w-2xl w-full shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="font-bold text-base text-white flex items-center gap-2">
+                    <i data-lucide="help-circle" class="w-5 h-5 text-somadhan-400"></i> সমস্যার পূর্ণ বিবরণ ও বিডিং তালিকা
+                </h3>
+                <button onclick="closeModal('problemModal')" class="text-slate-400 hover:text-white transition"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="problemModalContent" class="text-xs space-y-4">
+                <!-- Injected by JS -->
+            </div>
+            <div id="problemModalActions" class="flex items-center justify-between gap-2.5 pt-3 border-t border-slate-800">
+                <!-- Injected by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 1: KYC APPROVE / REJECT -->
+    <div id="kycModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl max-w-lg w-full shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="font-bold text-base text-white flex items-center gap-2">
+                    <i data-lucide="badge-check" class="w-5 h-5 text-amber-400"></i> সলভার KYC ভেরিফিকেশন রিভিউ
+                </h3>
+                <button onclick="closeModal('kycModal')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="kycModalContent" class="text-xs space-y-3">
+                <!-- Injected by JS -->
+            </div>
+            <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+                <button onclick="rejectKyc()" class="px-4 py-2 bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 font-semibold rounded-xl text-xs transition">
+                    বাতিল করুন (Reject)
+                </button>
+                <button onclick="approveKyc()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl text-xs transition flex items-center gap-1.5 shadow-lg shadow-emerald-600/30">
+                    <i data-lucide="check" class="w-4 h-4"></i> অনুমোদন দিন (Verify Green)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: WITHDRAWAL PAYOUT -->
+    <div id="payoutModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl max-w-md w-full shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="font-bold text-base text-white flex items-center gap-2">
+                    <i data-lucide="credit-card" class="w-5 h-5 text-emerald-400"></i> টাকা পাঠানো নিশ্চিতকরণ
+                </h3>
+                <button onclick="closeModal('payoutModal')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="payoutModalContent" class="text-xs space-y-3">
+                <!-- Injected by JS -->
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">পেমেন্ট ট্রানজ্যাকশন আইডি (TrxID) *</label>
+                <input type="text" id="payoutTrxId" placeholder="e.g. BK729910XA9" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white text-xs uppercase font-mono focus:outline-none focus:border-emerald-500">
+            </div>
+            <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+                <button onclick="rejectWithdrawal()" class="px-4 py-2 bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 font-semibold rounded-xl text-xs transition">
+                    বাতিল ও রিফান্ড
+                </button>
+                <button onclick="confirmPayout()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl text-xs transition flex items-center gap-1.5 shadow-lg shadow-emerald-600/30">
+                    <i data-lucide="check" class="w-4 h-4"></i> পরিশোধ সম্পন্ন করুন
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: ADD CATEGORY -->
+    <div id="categoryModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl max-w-md w-full shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="font-bold text-base text-white">নতুন সার্ভিস ক্যাটাগরি তৈরি</h3>
+                <button onclick="closeModal('categoryModal')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block text-slate-300 mb-1">ক্যাটাগরি নাম (বাংলা)</label>
+                    <input type="text" id="catName" placeholder="যেমন: সিকিউরিটি ক্যামেরা সার্ভিস" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-somadhan-500">
+                </div>
+                <div>
+                    <label class="block text-slate-300 mb-1">আইকন নাম / ইমোজি</label>
+                    <input type="text" id="catIcon" placeholder="camera / 📹" value="wrench" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-somadhan-500">
+                </div>
+                <div>
+                    <label class="block text-slate-300 mb-1">সংক্ষিপ্ত বিবরণ</label>
+                    <input type="text" id="catDesc" placeholder="ক্যামেরা ইনস্টল ও রিপেয়ারিং" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-somadhan-500">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-800">
+                <button onclick="closeModal('categoryModal')" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl text-xs">বাতিল</button>
+                <button onclick="saveCategory()" class="px-4 py-2 bg-somadhan-600 hover:bg-somadhan-700 text-white font-semibold rounded-xl text-xs">যুক্ত করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Script -->
+    <script src="app.js"></script>
+</body>
+</html>
